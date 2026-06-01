@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
+import Admin from '../models/Admin.js';
+import Rider from '../models/Rider.js';
 
-export const verifyToken = (req, res, next) => {
+export const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
   
@@ -8,11 +10,71 @@ export const verifyToken = (req, res, next) => {
     return res.status(401).json({ success: false, message: 'Unauthorized: Access token missing' });
   }
   
+  // Try Admin verification first
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret-for-development-32chars-minimum');
-    req.admin = decoded;
-    next();
+    const admin = await Admin.findById(decoded.id);
+    if (admin && admin.isActive) {
+      req.admin = { id: admin._id.toString(), name: admin.name, email: admin.email, role: admin.role };
+      req.userRole = admin.role;
+      return next();
+    }
   } catch (err) {
-    return res.status(401).json({ success: false, message: 'Unauthorized: Invalid or expired token' });
+    // Ignore and proceed to rider verification
   }
+
+  // Try Rider verification
+  try {
+    const decoded = jwt.verify(token, process.env.RIDER_JWT_SECRET || 'rider-fallback-secret-for-development-32chars-minimum');
+    const rider = await Rider.findById(decoded.id);
+    if (rider && rider.isActive) {
+      req.rider = { id: rider._id.toString(), name: rider.name, email: rider.email, riderCode: rider.riderCode, role: 'rider' };
+      req.userRole = 'rider';
+      return next();
+    }
+  } catch (err) {
+    // Ignore
+  }
+
+  return res.status(401).json({ success: false, message: 'Unauthorized: Invalid or expired token' });
+};
+
+export const verifySuperadmin = (req, res, next) => {
+  verifyToken(req, res, () => {
+    if (req.userRole === 'superadmin') {
+      next();
+    } else {
+      res.status(403).json({ success: false, message: 'Forbidden: Superadmin access required' });
+    }
+  });
+};
+
+export const verifyAdmin = (req, res, next) => {
+  verifyToken(req, res, () => {
+    if (req.userRole === 'admin' || req.userRole === 'superadmin') {
+      next();
+    } else {
+      res.status(403).json({ success: false, message: 'Forbidden: Admin access required' });
+    }
+  });
+};
+
+export const verifyRider = (req, res, next) => {
+  verifyToken(req, res, () => {
+    if (req.userRole === 'rider') {
+      next();
+    } else {
+      res.status(403).json({ success: false, message: 'Forbidden: Rider access required' });
+    }
+  });
+};
+
+export const verifyAdminOrRider = (req, res, next) => {
+  verifyToken(req, res, () => {
+    if (req.userRole === 'admin' || req.userRole === 'superadmin' || req.userRole === 'rider') {
+      next();
+    } else {
+      res.status(403).json({ success: false, message: 'Forbidden: Unauthorized access' });
+    }
+  });
 };

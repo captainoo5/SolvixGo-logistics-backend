@@ -12,6 +12,11 @@ import partnerRoutes from './routes/partners.js';
 import testimonialRoutes from './routes/testimonials.js';
 import postRoutes from './routes/posts.js';
 import contactRoutes from './routes/contact.js';
+import riderAuthRoutes from './routes/riderAuth.js';
+import riderRoutes from './routes/riders.js';
+import orderRoutes from './routes/orders.js';
+import billingRoutes from './routes/billing.js';
+import trackRoutes from './routes/track.js';
 
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -58,6 +63,11 @@ app.use('/api/v1/partners', partnerRoutes);
 app.use('/api/v1/testimonials', testimonialRoutes);
 app.use('/api/v1/posts', postRoutes);
 app.use('/api/v1/contact', contactRoutes);
+app.use('/api/v1/rider/auth', riderAuthRoutes);
+app.use('/api/v1/riders', riderRoutes);
+app.use('/api/v1/orders', orderRoutes);
+app.use('/api/v1/billing', billingRoutes);
+app.use('/api/v1/track', trackRoutes);
 
 // General Health Check
 app.get('/api/v1/health', (req, res) => {

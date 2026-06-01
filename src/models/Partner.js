@@ -8,7 +8,9 @@ const partnerSchema = new mongoose.Schema(
       publicId: { type: String }
     },
     website: { type: String },
-    isActive: { type: Boolean, default: true }
+    isActive: { type: Boolean, default: true },
+    billingPlan: { type: String, enum: ['None', 'Weekly', 'Monthly'], default: 'None' },
+    billingDueDay: { type: Number }
   },
   { timestamps: true }
 );
