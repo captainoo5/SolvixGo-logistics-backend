@@ -23,7 +23,7 @@ const seedSuperadmin = async () => {
       name,
       email,
       password,
-      role: 'admin',
+      role: 'superadmin',
       isActive: true
     });
 

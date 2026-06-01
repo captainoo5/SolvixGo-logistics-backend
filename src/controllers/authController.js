@@ -35,6 +35,50 @@ export const login = async (req, res, next) => {
   }
 };
 
+export const universalLogin = async (req, res, next) => {
+  try {
+    const { loginId, password } = req.body;
+    if (!loginId || !password) {
+      return res.status(400).json({ success: false, message: 'Please provide Login ID and password' });
+    }
+
+    // Attempt Admin authentication via email
+    const admin = await Admin.findOne({ email: loginId.trim().toLowerCase() });
+    if (admin && admin.isActive && (await admin.matchPassword(password))) {
+      const token = generateToken(admin._id);
+      return res.json({
+        success: true,
+        token,
+        role: admin.role, // 'admin' or 'superadmin'
+        user: { id: admin._id.toString(), name: admin.name, email: admin.email, role: admin.role }
+      });
+    }
+
+    // Attempt Rider authentication via username
+    const Rider = (await import('../models/Rider.js')).default;
+    const rider = await Rider.findOne({ username: loginId.trim() });
+    
+    if (rider && rider.isActive && (await rider.matchPassword(password))) {
+      const token = jwt.sign(
+        { id: rider._id },
+        process.env.RIDER_JWT_SECRET || 'rider-fallback-secret-for-development-32chars-minimum',
+        { expiresIn: process.env.RIDER_JWT_EXPIRES_IN || '7d' }
+      );
+      
+      return res.json({
+        success: true,
+        token,
+        role: 'rider',
+        user: { id: rider._id.toString(), name: rider.name, email: rider.email, username: rider.username, riderCode: rider.riderCode, role: 'rider' }
+      });
+    }
+
+    return res.status(401).json({ success: false, message: 'Invalid credentials or inactive account' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const logout = async (req, res, next) => {
   // Client-side removes token from localStorage; server returns successful sign-out indicator
   res.json({ success: true, message: 'Logged out successfully' });
