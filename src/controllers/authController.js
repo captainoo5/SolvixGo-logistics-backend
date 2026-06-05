@@ -161,3 +161,112 @@ export const getMe = async (req, res, next) => {
     next(err);
   }
 };
+
+// Get all admins (Superadmin only)
+export const getAdmins = async (req, res, next) => {
+  try {
+    const admins = await Admin.find().select('-password').sort({ createdAt: -1 });
+    res.json({ success: true, count: admins.length, data: admins });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Register a new admin (Superadmin only)
+export const registerAdmin = async (req, res, next) => {
+  try {
+    const { name, email, password, role } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ success: false, message: 'Please provide name, email, and password' });
+    }
+
+    const existing = await Admin.findOne({ email: email.toLowerCase() });
+    if (existing) {
+      return res.status(400).json({ success: false, message: 'An admin with this email already exists' });
+    }
+
+    const admin = await Admin.create({
+      name,
+      email: email.toLowerCase(),
+      password,
+      role: role || 'admin',
+      isActive: true
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Admin registered successfully',
+      data: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        isActive: admin.isActive
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Update admin details (Superadmin only)
+export const updateAdmin = async (req, res, next) => {
+  try {
+    const { name, email, role, password, isActive } = req.body;
+    const admin = await Admin.findById(req.params.id);
+    if (!admin) {
+      return res.status(404).json({ success: false, message: 'Admin not found' });
+    }
+
+    if (name) admin.name = name;
+    if (role) admin.role = role;
+    if (isActive !== undefined) admin.isActive = isActive;
+
+    if (email && email.toLowerCase() !== admin.email) {
+      const existing = await Admin.findOne({ email: email.toLowerCase() });
+      if (existing) {
+        return res.status(400).json({ success: false, message: 'Email already taken by another admin' });
+      }
+      admin.email = email.toLowerCase();
+    }
+
+    if (password) {
+      admin.password = password; // triggers password hash on save
+    }
+
+    await admin.save();
+
+    res.json({
+      success: true,
+      message: 'Admin updated successfully',
+      data: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        isActive: admin.isActive
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Delete admin details (Superadmin only)
+export const deleteAdmin = async (req, res, next) => {
+  try {
+    const admin = await Admin.findById(req.params.id);
+    if (!admin) {
+      return res.status(404).json({ success: false, message: 'Admin not found' });
+    }
+
+    if (admin._id.toString() === req.admin.id) {
+      return res.status(400).json({ success: false, message: 'You cannot delete your own account' });
+    }
+
+    await admin.deleteOne();
+    res.json({ success: true, message: 'Admin deleted successfully' });
+  } catch (err) {
+    next(err);
+  }
+};

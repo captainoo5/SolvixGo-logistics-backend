@@ -9,6 +9,8 @@ const getBasePrice = (zone) => {
   if (zone === 'Short') return 500;
   if (zone === 'Medium') return 700;
   if (zone === 'Long') return 1000;
+  const parsed = Number(zone);
+  if (!isNaN(parsed) && parsed >= 0) return parsed;
   return 500;
 };
 
@@ -423,6 +425,105 @@ export const deleteOrder = async (req, res, next) => {
 
     await order.deleteOne();
     res.json({ success: true, message: 'Order record deleted successfully from database' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Get performance history track (daily completed orders and revenue)
+export const getHistoryStats = async (req, res, next) => {
+  try {
+    const { type, id, range } = req.query;
+    if (!type || !id) {
+      return res.status(400).json({ success: false, message: 'Type and ID are required' });
+    }
+
+    const days = range === 'monthly' ? 30 : 7;
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days + 1);
+    startDate.setHours(0, 0, 0, 0);
+
+    const filter = {
+      status: 'Delivered',
+      createdAt: { $gte: startDate }
+    };
+
+    if (type === 'rider') {
+      filter.assignedRider = id;
+    } else if (type === 'admin') {
+      filter['createdBy.id'] = id;
+    } else {
+      return res.status(400).json({ success: false, message: 'Invalid type. Must be rider or admin' });
+    }
+
+    const orders = await Order.find(filter);
+
+    // Initialize daily map for the range
+    const dailyStats = {};
+    for (let i = 0; i < days; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateString = d.toISOString().split('T')[0];
+      dailyStats[dateString] = {
+        date: dateString,
+        completedOrders: 0,
+        revenue: 0
+      };
+    }
+
+    // Populate stats from orders
+    orders.forEach(order => {
+      const dateString = new Date(order.createdAt).toISOString().split('T')[0];
+      if (dailyStats[dateString]) {
+        dailyStats[dateString].completedOrders += 1;
+        dailyStats[dateString].revenue += order.totalAmount || 0;
+      }
+    });
+
+    // Convert to sorted array (chronological order)
+    const data = Object.values(dailyStats).sort((a, b) => a.date.localeCompare(b.date));
+
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Update delivery price (basePrice) before it is Delivered/Cancelled
+export const updateDeliveryPrice = async (req, res, next) => {
+  try {
+    const { basePrice } = req.body;
+    if (basePrice === undefined || typeof basePrice !== 'number' || basePrice < 0) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid positive delivery price' });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (order.status === 'Delivered') {
+      return res.status(400).json({ success: false, message: 'Cannot update delivery price once order is Delivered' });
+    }
+
+    if (order.status === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot update delivery price of a Cancelled order' });
+    }
+
+    order.basePrice = basePrice;
+    await order.save(); // pre-save will automatically update totalAmount
+
+    // Socket Event
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin-room').emit('order:price_updated', {
+        orderId: order._id,
+        basePrice,
+        totalAmount: order.totalAmount
+      });
+    }
+
+    res.json({ success: true, data: order });
   } catch (err) {
     next(err);
   }

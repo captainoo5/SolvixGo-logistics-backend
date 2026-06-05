@@ -9,7 +9,7 @@ const orderSchema = new mongoose.Schema(
     dropoffAddress: { type: String, required: true },
     itemDescription: { type: String, required: true },
     notes: { type: String },
-    distanceZone: { type: String, enum: ['Short', 'Medium', 'Long'], required: true },
+    distanceZone: { type: String, required: true },
     basePrice: { type: Number, required: true },
     extraCharges: [
       {
@@ -41,7 +41,7 @@ const orderSchema = new mongoose.Schema(
     assignedRider: { type: mongoose.Schema.Types.ObjectId, ref: 'Rider' },
     assignedAt: { type: Date },
     createdBy: {
-      role: { type: String, enum: ['admin', 'rider'] },
+      role: { type: String, enum: ['admin', 'superadmin', 'rider'] },
       id: { type: mongoose.Schema.Types.ObjectId }
     }
   },
