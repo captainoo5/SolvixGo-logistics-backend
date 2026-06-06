@@ -18,6 +18,7 @@ import orderRoutes from './routes/orders.js';
 import billingRoutes from './routes/billing.js';
 import trackRoutes from './routes/track.js';
 import expenseRoutes from './routes/expenses.js';
+import memberRoutes from './routes/members.js';
 
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -70,6 +71,7 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/billing', billingRoutes);
 app.use('/api/v1/track', trackRoutes);
 app.use('/api/v1/expenses', expenseRoutes);
+app.use('/api/v1/members', memberRoutes);
 
 // General Health Check
 app.get('/api/v1/health', (req, res) => {

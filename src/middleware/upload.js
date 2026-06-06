@@ -67,6 +67,8 @@ export const uploadService = makeUploader('services').single('icon');
 export const uploadTestimonial = makeUploader('testimonials').single('photo');
 export const uploadBlog = makeUploader('blog').single('coverImage');
 export const uploadHero = makeUploader('hero').single('image');
+export const uploadMember = makeUploader('members').single('image');
+
 
 // Helper: Delete old image when replacing/deleting resource
 export const deleteFromCloudinary = async (publicId, filePath) => {
