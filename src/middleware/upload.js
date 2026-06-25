@@ -68,6 +68,8 @@ export const uploadTestimonial = makeUploader('testimonials').single('photo');
 export const uploadBlog = makeUploader('blog').single('coverImage');
 export const uploadHero = makeUploader('hero').single('image');
 export const uploadMember = makeUploader('members').single('image');
+export const uploadRiderDoc = makeUploader('rider-docs').single('vehicleDocs');
+export const uploadProofOfDelivery = makeUploader('proof-of-delivery').single('photo');
 
 
 // Helper: Delete old image when replacing/deleting resource

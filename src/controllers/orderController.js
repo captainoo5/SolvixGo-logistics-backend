@@ -1,8 +1,44 @@
 import Order from '../models/Order.js';
 import Rider from '../models/Rider.js';
+import Partner from '../models/Partner.js';
 import PartnerBilling from '../models/PartnerBilling.js';
 import { generateTrackingId } from '../utils/generateTrackingId.js';
 import { sendWhatsAppNotification } from '../utils/whatsapp.js';
+import { sendWebhookNotification } from '../utils/webhook.js';
+
+// Helper to trigger partner webhook notifications on status changes
+const triggerWebhookIfPartnerOrder = async (order) => {
+  if (!order.partner) return;
+  try {
+    const partner = await Partner.findById(order.partner);
+    if (!partner || partner.integrationType !== 'api' || !partner.webhookUrl) return;
+
+    let rider = null;
+    if (order.assignedRider) {
+      const riderDoc = await Rider.findById(order.assignedRider);
+      if (riderDoc) {
+        rider = {
+          id: riderDoc._id,
+          name: riderDoc.name,
+          phone: riderDoc.phone,
+          riderCode: riderDoc.riderCode
+        };
+      }
+    }
+
+    const payload = {
+      orderId: order._id,
+      reference: order.reference || null,
+      status: order.status,
+      timestamp: new Date(),
+      rider
+    };
+
+    sendWebhookNotification(partner, payload);
+  } catch (err) {
+    console.error('[Webhook] Error triggering webhook status update:', err.message);
+  }
+};
 
 // Helper to calculate base price based on zone
 const getBasePrice = (zone) => {
@@ -16,15 +52,20 @@ const getBasePrice = (zone) => {
 
 // Helper to build WhatsApp message
 const buildInTransitMessage = (order) => {
-  return `🚴 *SOLVIX GO — Order Update*
+  let msg = `🚴 *SOLVIX GO — Order Update*
 
 Your parcel is now *ON THE WAY* to you!
 
 📦 *Tracking ID:* ${order.trackingId}
-🔗 *Track your order:* https://solvixgo.com/#track
+🔗 *Track your order:* https://solvixgo.com/#track`;
 
-Questions? Call us: 07079018011
+  if (order.recipientOtp) {
+    msg += `\n🔑 *Delivery OTP:* ${order.recipientOtp}`;
+  }
+
+  msg += `\n\nQuestions? Call us: 07079018011
 *Fast • Safe • Reliable — SOLVIX GO*`;
+  return msg;
 };
 
 // Create Order
@@ -211,6 +252,9 @@ export const assignRider = async (req, res, next) => {
 
     await order.save();
 
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
+
     // Socket Events
     const io = req.app.get('io');
     if (io) {
@@ -266,6 +310,9 @@ export const updateOrderStatus = async (req, res, next) => {
 
     // Trigger WhatsApp notification on In Transit
     if (status === 'In Transit') {
+      if (!order.recipientOtp) {
+        order.recipientOtp = Math.floor(1000 + Math.random() * 9000).toString();
+      }
       const msg = buildInTransitMessage(order);
       // Fire and forget
       sendWhatsAppNotification(order.receiverPhone, msg);
@@ -305,6 +352,9 @@ export const updateOrderStatus = async (req, res, next) => {
     });
 
     await order.save();
+
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
 
     // Socket Event
     const io = req.app.get('io');
@@ -395,6 +445,9 @@ export const cancelOrder = async (req, res, next) => {
     });
 
     await order.save();
+
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
 
     // Socket Events
     const io = req.app.get('io');
@@ -520,6 +573,192 @@ export const updateDeliveryPrice = async (req, res, next) => {
         orderId: order._id,
         basePrice,
         totalAmount: order.totalAmount
+      });
+    }
+
+    res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Accept Assigned Order (Rider only)
+export const acceptOrder = async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (!order.assignedRider || order.assignedRider.toString() !== req.rider.id) {
+      return res.status(403).json({ success: false, message: 'Forbidden: You are not assigned to this order' });
+    }
+
+    if (order.status !== 'Assigned') {
+      return res.status(400).json({ success: false, message: 'Order is not in Assigned status' });
+    }
+
+    order.isAcceptedByRider = true;
+    order.statusHistory.push({
+      status: 'Accepted',
+      updatedBy: `rider:${req.rider.id}`
+    });
+
+    await order.save();
+
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
+
+    // Socket Event
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin-room').emit('order:status_updated', {
+        orderId: order._id,
+        status: 'Assigned',
+        riderId: req.rider.id
+      });
+    }
+
+    res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Decline Assigned Order (Rider only)
+export const declineOrder = async (req, res, next) => {
+  try {
+    const { reason } = req.body;
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (!order.assignedRider || order.assignedRider.toString() !== req.rider.id) {
+      return res.status(403).json({ success: false, message: 'Forbidden: You are not assigned to this order' });
+    }
+
+    if (order.status !== 'Assigned') {
+      return res.status(400).json({ success: false, message: 'Order is not in Assigned status' });
+    }
+
+    const previousRiderId = order.assignedRider;
+    order.status = 'Pending';
+    order.assignedRider = undefined;
+    order.assignedAt = undefined;
+    order.isAcceptedByRider = false;
+    order.statusHistory.push({
+      status: 'Pending',
+      updatedBy: `rider:${req.rider.id}`,
+      notes: reason ? `Declined: ${reason}` : 'Declined by rider'
+    });
+
+    await order.save();
+
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
+
+    // Socket Events
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`rider-${previousRiderId}`).emit('order:cancelled', { orderId: order._id });
+      io.to('admin-room').emit('order:status_updated', {
+        orderId: order._id,
+        status: 'Pending',
+        riderId: null
+      });
+      io.to('admin-room').emit('order:declined', {
+        orderId: order._id,
+        riderId: previousRiderId,
+        reason: reason || 'No reason provided'
+      });
+    }
+
+    res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Proof of Delivery (Rider only)
+export const proofOfDelivery = async (req, res, next) => {
+  try {
+    const { recipientOtp } = req.body;
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (!order.assignedRider || order.assignedRider.toString() !== req.rider.id) {
+      return res.status(403).json({ success: false, message: 'Forbidden: You are not assigned to this order' });
+    }
+
+    if (order.status === 'Cancelled' || order.status === 'Delivered') {
+      return res.status(400).json({ success: false, message: `Cannot update a ${order.status} order` });
+    }
+
+    // Verify OTP if present
+    if (order.recipientOtp) {
+      if (!recipientOtp) {
+        return res.status(400).json({ success: false, message: 'Recipient OTP is required to complete delivery' });
+      }
+      if (order.recipientOtp !== recipientOtp.trim()) {
+        return res.status(400).json({ success: false, message: 'Invalid recipient OTP' });
+      }
+    }
+
+    // Save proof of delivery file
+    if (req.file) {
+      order.proofOfDelivery = {
+        url: req.file.path.startsWith('http') ? req.file.path : `/uploads/proof-of-delivery/${req.file.filename}`,
+        publicId: req.file.filename
+      };
+    }
+
+    // Process Billing cycle aggregation
+    if (['Weekly Plan', 'Monthly Plan'].includes(order.paymentMethod) && order.partner) {
+      const cycleType = order.paymentMethod === 'Weekly Plan' ? 'Weekly' : 'Monthly';
+
+      // Find open cycle
+      let cycle = await PartnerBilling.findOne({
+        partner: order.partner,
+        cycleType,
+        isPaid: false
+      });
+
+      if (!cycle) {
+        cycle = await PartnerBilling.create({
+          partner: order.partner,
+          cycleType,
+          cycleStart: new Date(),
+          isPaid: false
+        });
+      }
+
+      cycle.orders.push(order._id);
+      cycle.totalAmount += order.totalAmount;
+      await cycle.save();
+    }
+
+    order.status = 'Delivered';
+    order.statusHistory.push({
+      status: 'Delivered',
+      updatedBy: `rider:${req.rider.id}`
+    });
+
+    await order.save();
+
+    // Trigger Partner Webhook
+    triggerWebhookIfPartnerOrder(order);
+
+    // Socket Event
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin-room').emit('order:status_updated', {
+        orderId: order._id,
+        status: 'Delivered',
+        riderId: req.rider.id
       });
     }
 

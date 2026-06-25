@@ -10,7 +10,10 @@ import {
   cancelOrder,
   deleteOrder,
   getHistoryStats,
-  updateDeliveryPrice
+  updateDeliveryPrice,
+  acceptOrder,
+  declineOrder,
+  proofOfDelivery
 } from '../controllers/orderController.js';
 import {
   verifyAdmin,
@@ -18,6 +21,7 @@ import {
   verifyToken,
   verifySuperadmin
 } from '../middleware/verifyToken.js';
+import { uploadProofOfDelivery } from '../middleware/upload.js';
 
 const router = express.Router();
 
@@ -31,6 +35,9 @@ router.patch('/:id/status', verifyRider, updateOrderStatus);
 router.patch('/:id/extra-charges', verifyRider, addExtraCharges);
 router.patch('/:id/update-price', verifyAdmin, updateDeliveryPrice);
 router.patch('/:id/cancel', verifyAdmin, cancelOrder);
+router.patch('/:id/accept', verifyRider, acceptOrder);
+router.patch('/:id/decline', verifyRider, declineOrder);
+router.patch('/:id/proof-of-delivery', verifyRider, uploadProofOfDelivery, proofOfDelivery);
 router.delete('/:id', verifySuperadmin, deleteOrder);
 
 export default router;

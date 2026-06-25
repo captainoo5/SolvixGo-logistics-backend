@@ -9,7 +9,31 @@ const riderSchema = new mongoose.Schema(
     username: { type: String, required: true, unique: true, trim: true },
     password: { type: String, required: true },
     riderCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
-    isActive: { type: Boolean, default: true }
+    isActive: { type: Boolean, default: true },
+    verificationStatus: {
+      type: String,
+      enum: ['pending_review', 'documents_verified', 'rejected', 'approved', 'suspended'],
+      default: 'pending_review'
+    },
+    rejectionReason: { type: String },
+    lastLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+      timestamp: { type: Date }
+    },
+    address: { type: String },
+    vehicleType: { type: String },
+    plateNumber: { type: String },
+    vehicleDocs: {
+      url: { type: String },
+      publicId: { type: String }
+    },
+    guarantor: {
+      name: { type: String },
+      phone: { type: String },
+      relationship: { type: String },
+      address: { type: String }
+    }
   },
   { timestamps: true }
 );

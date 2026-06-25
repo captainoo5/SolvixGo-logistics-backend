@@ -58,7 +58,7 @@ export const universalLogin = async (req, res, next) => {
     const Rider = (await import('../models/Rider.js')).default;
     const rider = await Rider.findOne({ username: loginId.trim() });
     
-    if (rider && rider.isActive && (await rider.matchPassword(password))) {
+    if (rider && rider.verificationStatus === 'approved' && (await rider.matchPassword(password))) {
       const token = jwt.sign(
         { id: rider._id },
         process.env.RIDER_JWT_SECRET || 'rider-fallback-secret-for-development-32chars-minimum',

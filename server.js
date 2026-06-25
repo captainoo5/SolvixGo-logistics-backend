@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
+import cronJob from './src/config/cron.js';
 
 // Load environmental variables
 dotenv.config();
@@ -34,6 +35,31 @@ io.on('connection', (socket) => {
     socket.join(`rider-${riderId}`);
   });
 
+  socket.on('rider:location', async (data) => {
+    const { riderId, lat, lng, timestamp } = data;
+    if (!riderId || lat === undefined || lng === undefined) return;
+
+    try {
+      const Rider = (await import('./src/models/Rider.js')).default;
+      await Rider.findByIdAndUpdate(riderId, {
+        lastLocation: {
+          lat,
+          lng,
+          timestamp: timestamp ? new Date(timestamp) : new Date()
+        }
+      });
+
+      io.to('admin-room').emit('rider:location_update', {
+        riderId,
+        lat,
+        lng,
+        timestamp: timestamp || new Date()
+      });
+    } catch (err) {
+      console.error('[Socket] Error updating rider location:', err.message);
+    }
+  });
+
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
   });
@@ -42,6 +68,10 @@ io.on('connection', (socket) => {
 const startServer = async () => {
   // Connect to Database
   await connectDB();
+  
+  // Start cron job
+  cronJob.start();
+  console.log('[Cron] Keep-alive cron job started successfully.');
   
   // Listen
   httpServer.listen(PORT, () => {

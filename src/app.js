@@ -19,6 +19,8 @@ import billingRoutes from './routes/billing.js';
 import trackRoutes from './routes/track.js';
 import expenseRoutes from './routes/expenses.js';
 import memberRoutes from './routes/members.js';
+import customerAuthRoutes from './routes/customerAuth.js';
+import partnerApiRoutes from './routes/partnerApi.js';
 
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -49,7 +51,7 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'public', 'uploads')
 // Admin authentication login rate limiting (5 attempts per 15 minutes)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 20,
   message: { 
     success: false, 
     message: 'Too many login attempts from this IP. Please try again after 15 minutes.' 
@@ -72,6 +74,8 @@ app.use('/api/v1/billing', billingRoutes);
 app.use('/api/v1/track', trackRoutes);
 app.use('/api/v1/expenses', expenseRoutes);
 app.use('/api/v1/members', memberRoutes);
+app.use('/api/v1/customer/auth', customerAuthRoutes);
+app.use('/api/v1/partner', partnerApiRoutes);
 
 // General Health Check
 app.get('/api/v1/health', (req, res) => {

@@ -40,8 +40,21 @@ const orderSchema = new mongoose.Schema(
     trackingIdGeneratedAt: { type: Date },
     assignedRider: { type: mongoose.Schema.Types.ObjectId, ref: 'Rider' },
     assignedAt: { type: Date },
+    customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
+    source: {
+      type: String,
+      enum: ['app_customer', 'app_vendor', 'admin_manual', 'partner_api'],
+      default: 'admin_manual'
+    },
+    reference: { type: String },
+    isAcceptedByRider: { type: Boolean, default: false },
+    recipientOtp: { type: String },
+    proofOfDelivery: {
+      url: { type: String },
+      publicId: { type: String }
+    },
     createdBy: {
-      role: { type: String, enum: ['admin', 'superadmin', 'rider'] },
+      role: { type: String, enum: ['admin', 'superadmin', 'rider', 'partner', 'customer'] },
       id: { type: mongoose.Schema.Types.ObjectId }
     }
   },

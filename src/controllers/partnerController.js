@@ -3,7 +3,7 @@ import { deleteFromCloudinary } from '../middleware/upload.js';
 
 export const getPartners = async (req, res, next) => {
   try {
-    const partners = await Partner.find({ isActive: true }).sort({ createdAt: -1 });
+    const partners = await Partner.find({ isActive: true }).select('-apiKeyHash -webhookSecret -apiKeyPrefix').sort({ createdAt: -1 });
     res.json({ success: true, count: partners.length, data: partners });
   } catch (err) {
     next(err);
@@ -21,7 +21,7 @@ export const getAllPartners = async (req, res, next) => {
 
 export const createPartner = async (req, res, next) => {
   try {
-    const { name, website } = req.body;
+    const { name, website, billingPlan, billingDueDay } = req.body;
     
     let logo;
     if (req.file) {
@@ -34,7 +34,9 @@ export const createPartner = async (req, res, next) => {
     const partner = await Partner.create({
       name,
       logo,
-      website
+      website,
+      billingPlan: billingPlan || 'None',
+      billingDueDay: billingDueDay ? Number(billingDueDay) : undefined
     });
     
     res.status(201).json({ success: true, data: partner });
@@ -45,7 +47,7 @@ export const createPartner = async (req, res, next) => {
 
 export const updatePartner = async (req, res, next) => {
   try {
-    const { name, website, isActive } = req.body;
+    const { name, website, isActive, billingPlan, billingDueDay } = req.body;
     const partner = await Partner.findById(req.params.id);
     
     if (!partner) {
@@ -55,6 +57,10 @@ export const updatePartner = async (req, res, next) => {
     if (name) partner.name = name;
     if (website !== undefined) partner.website = website;
     if (isActive !== undefined) partner.isActive = isActive === 'true' || isActive === true;
+    if (billingPlan !== undefined) partner.billingPlan = billingPlan;
+    if (billingDueDay !== undefined) {
+      partner.billingDueDay = billingDueDay ? Number(billingDueDay) : undefined;
+    }
     
     if (req.file) {
       const oldFilePath = partner.logo?.url?.startsWith('/') ? `public${partner.logo.url}` : null;
@@ -101,6 +107,48 @@ export const deletePartner = async (req, res, next) => {
     
     await partner.deleteOne();
     res.json({ success: true, message: 'Partner deleted successfully' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const generatePartnerApiKey = async (req, res, next) => {
+  try {
+    const partner = await Partner.findById(req.params.id);
+    if (!partner) {
+      return res.status(404).json({ success: false, message: 'Partner not found' });
+    }
+
+    const crypto = await import('crypto');
+    const randomBytes = crypto.randomBytes(24).toString('hex');
+    const apiKey = `svgo_${randomBytes}`;
+    const apiKeyPrefix = apiKey.substring(0, 12);
+    const apiKeyHash = crypto.createHash('sha256').update(apiKey).digest('hex');
+
+    partner.apiKeyPrefix = apiKeyPrefix;
+    partner.apiKeyHash = apiKeyHash;
+    partner.integrationType = 'api';
+    
+    if (!partner.webhookSecret) {
+      partner.webhookSecret = crypto.randomBytes(24).toString('hex');
+    }
+
+    await partner.save();
+
+    res.json({
+      success: true,
+      message: 'API Key generated successfully. Please copy it now as it will not be shown again.',
+      apiKey,
+      data: {
+        id: partner._id,
+        name: partner.name,
+        apiKeyPrefix: partner.apiKeyPrefix,
+        webhookUrl: partner.webhookUrl,
+        webhookSecret: partner.webhookSecret,
+        status: partner.status,
+        integrationType: partner.integrationType
+      }
+    });
   } catch (err) {
     next(err);
   }
