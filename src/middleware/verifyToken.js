@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import Admin from '../models/Admin.js';
 import Rider from '../models/Rider.js';
 import Customer from '../models/Customer.js';
+import Developer from '../models/Developer.js';
 
 export const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -44,6 +45,19 @@ export const verifyToken = async (req, res, next) => {
     if (customer && customer.status === 'active') {
       req.customer = { id: customer._id.toString(), fullName: customer.fullName, phone: customer.phone, role: 'customer' };
       req.userRole = 'customer';
+      return next();
+    }
+  } catch (err) {
+    // Ignore
+  }
+
+  // Try Developer verification
+  try {
+    const decoded = jwt.verify(token, process.env.DEVELOPER_JWT_SECRET || 'developer-fallback-secret-for-development-32chars-minimum');
+    const developer = await Developer.findById(decoded.id);
+    if (developer) {
+      req.developer = { id: developer._id.toString(), companyName: developer.companyName, email: developer.email, role: 'developer' };
+      req.userRole = 'developer';
       return next();
     }
   } catch (err) {
@@ -99,6 +113,16 @@ export const verifyAdminOrRider = (req, res, next) => {
       next();
     } else {
       res.status(403).json({ success: false, message: 'Forbidden: Unauthorized access' });
+    }
+  });
+};
+
+export const verifyDeveloper = (req, res, next) => {
+  verifyToken(req, res, () => {
+    if (req.userRole === 'developer') {
+      next();
+    } else {
+      res.status(403).json({ success: false, message: 'Forbidden: Developer access required' });
     }
   });
 };

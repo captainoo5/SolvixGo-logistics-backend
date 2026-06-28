@@ -41,9 +41,10 @@ const orderSchema = new mongoose.Schema(
     assignedRider: { type: mongoose.Schema.Types.ObjectId, ref: 'Rider' },
     assignedAt: { type: Date },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
+    developer: { type: mongoose.Schema.Types.ObjectId, ref: 'Developer' },
     source: {
       type: String,
-      enum: ['app_customer', 'app_vendor', 'admin_manual', 'partner_api'],
+      enum: ['app_customer', 'app_vendor', 'admin_manual', 'partner_api', 'developer_api'],
       default: 'admin_manual'
     },
     reference: { type: String },
@@ -54,7 +55,7 @@ const orderSchema = new mongoose.Schema(
       publicId: { type: String }
     },
     createdBy: {
-      role: { type: String, enum: ['admin', 'superadmin', 'rider', 'partner', 'customer'] },
+      role: { type: String, enum: ['admin', 'superadmin', 'rider', 'partner', 'customer', 'developer'] },
       id: { type: mongoose.Schema.Types.ObjectId }
     }
   },

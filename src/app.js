@@ -21,6 +21,10 @@ import expenseRoutes from './routes/expenses.js';
 import memberRoutes from './routes/members.js';
 import customerAuthRoutes from './routes/customerAuth.js';
 import partnerApiRoutes from './routes/partnerApi.js';
+import developerPortalRoutes from './routes/developerPortal.js';
+import developerApiRoutes from './routes/developerApi.js';
+import adminDeveloperRoutes from './routes/adminDevelopers.js';
+import notificationRoutes from './routes/notifications.js';
 
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -76,6 +80,10 @@ app.use('/api/v1/expenses', expenseRoutes);
 app.use('/api/v1/members', memberRoutes);
 app.use('/api/v1/customer/auth', customerAuthRoutes);
 app.use('/api/v1/partner', partnerApiRoutes);
+app.use('/api/v1/developer-portal', developerPortalRoutes);
+app.use('/api/v1/developer', developerApiRoutes);
+app.use('/api/v1/admin/developers', adminDeveloperRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // General Health Check
 app.get('/api/v1/health', (req, res) => {

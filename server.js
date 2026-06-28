@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
 import cronJob from './src/config/cron.js';
+import { NotificationService } from './src/utils/notificationService.js';
 
 // Load environmental variables
 dotenv.config();
@@ -20,6 +21,7 @@ const io = new Server(httpServer, {
 
 // Attach io to the express app to prevent circular dependencies in controllers
 app.set('io', io);
+NotificationService.setIo(io);
 
 io.on('connection', (socket) => {
   console.log(`Client connected to Socket.io: ${socket.id}`);

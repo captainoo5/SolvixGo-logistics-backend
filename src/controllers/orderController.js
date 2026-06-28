@@ -2,9 +2,11 @@ import Order from '../models/Order.js';
 import Rider from '../models/Rider.js';
 import Partner from '../models/Partner.js';
 import PartnerBilling from '../models/PartnerBilling.js';
+import { NotificationService } from '../utils/notificationService.js';
 import { generateTrackingId } from '../utils/generateTrackingId.js';
 import { sendWhatsAppNotification } from '../utils/whatsapp.js';
 import { sendWebhookNotification } from '../utils/webhook.js';
+import { triggerDeveloperWebhook } from '../utils/developerWebhook.js';
 
 // Helper to trigger partner webhook notifications on status changes
 const triggerWebhookIfPartnerOrder = async (order) => {
@@ -145,6 +147,10 @@ export const createOrder = async (req, res, next) => {
       io.to('admin-room').emit('order:new', { order });
     }
 
+    if (order.status === 'Pending') {
+      NotificationService.notifyAdmins(order).catch(err => console.error('Admin notification failed:', err.message));
+    }
+
     res.status(201).json({ success: true, data: order });
   } catch (err) {
     next(err);
@@ -252,8 +258,13 @@ export const assignRider = async (req, res, next) => {
 
     await order.save();
 
-    // Trigger Partner Webhook
+    // Push Notifications
+    NotificationService.notifyRider(rider._id, order).catch(err => console.error('Rider notification failed:', err.message));
+    NotificationService.notifyCustomer(order).catch(err => console.error('Customer notification failed:', err.message));
+
+    // Trigger Partner & Developer Webhooks
     triggerWebhookIfPartnerOrder(order);
+    triggerDeveloperWebhook(order);
 
     // Socket Events
     const io = req.app.get('io');
@@ -353,8 +364,12 @@ export const updateOrderStatus = async (req, res, next) => {
 
     await order.save();
 
-    // Trigger Partner Webhook
+    // Push Notifications
+    NotificationService.notifyCustomer(order).catch(err => console.error('Customer notification failed:', err.message));
+
+    // Trigger Partner & Developer Webhooks
     triggerWebhookIfPartnerOrder(order);
+    triggerDeveloperWebhook(order);
 
     // Socket Event
     const io = req.app.get('io');
@@ -446,8 +461,12 @@ export const cancelOrder = async (req, res, next) => {
 
     await order.save();
 
-    // Trigger Partner Webhook
+    // Push Notifications
+    NotificationService.notifyCustomer(order).catch(err => console.error('Customer notification failed:', err.message));
+
+    // Trigger Partner & Developer Webhooks
     triggerWebhookIfPartnerOrder(order);
+    triggerDeveloperWebhook(order);
 
     // Socket Events
     const io = req.app.get('io');
@@ -654,6 +673,9 @@ export const declineOrder = async (req, res, next) => {
     });
 
     await order.save();
+
+    // Push Notifications
+    NotificationService.notifyAdmins(order).catch(err => console.error('Admin notification failed:', err.message));
 
     // Trigger Partner Webhook
     triggerWebhookIfPartnerOrder(order);
