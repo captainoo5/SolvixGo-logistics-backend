@@ -21,7 +21,7 @@ export const getAllTestimonials = async (req, res, next) => {
 
 export const createTestimonial = async (req, res, next) => {
   try {
-    const { customerName, location, rating, review } = req.body;
+    const { customerName, location, rating, review, isApproved } = req.body;
     
     let photo;
     if (req.file) {
@@ -37,7 +37,7 @@ export const createTestimonial = async (req, res, next) => {
       rating: parseInt(rating),
       review,
       photo,
-      isApproved: false // default false for admin review moderation
+      isApproved: isApproved === 'true' || isApproved === true || false
     });
     
     res.status(201).json({ success: true, data: testimonial });
