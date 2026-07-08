@@ -90,6 +90,11 @@ export const createOrder = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please provide all required fields' });
     }
 
+    // Secure Pricing: Standard customers must not set custom price parameters
+    if (req.customer && !['Short', 'Medium', 'Long'].includes(distanceZone)) {
+      return res.status(400).json({ success: false, message: 'Invalid distance zone. Customer requests must be Short, Medium, or Long.' });
+    }
+
     if (['Weekly Plan', 'Monthly Plan'].includes(paymentMethod) && !partner) {
       return res.status(400).json({ success: false, message: 'Partner field is required for billing plans' });
     }
