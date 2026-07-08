@@ -70,6 +70,7 @@ export const uploadHero = makeUploader('hero').single('image');
 export const uploadMember = makeUploader('members').single('image');
 export const uploadRiderDoc = makeUploader('rider-docs').single('vehicleDocs');
 export const uploadProofOfDelivery = makeUploader('proof-of-delivery').single('photo');
+export const uploadCustomerProfile = makeUploader('customer-profiles').single('profileImage');
 
 
 // Helper: Delete old image when replacing/deleting resource

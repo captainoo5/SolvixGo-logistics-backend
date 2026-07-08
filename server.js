@@ -37,6 +37,11 @@ io.on('connection', (socket) => {
     socket.join(`rider-${riderId}`);
   });
 
+  socket.on('join:customer', (customerId) => {
+    console.log(`Socket ${socket.id} joined customer-${customerId}`);
+    socket.join(`customer-${customerId}`);
+  });
+
   socket.on('rider:location', async (data) => {
     const { riderId, lat, lng, timestamp } = data;
     if (!riderId || lat === undefined || lng === undefined) return;

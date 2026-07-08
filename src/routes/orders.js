@@ -3,6 +3,7 @@ import {
   createOrder,
   getOrders,
   getRiderOrders,
+  getCustomerOrders,
   getOrderById,
   assignRider,
   updateOrderStatus,
@@ -18,6 +19,7 @@ import {
 import {
   verifyAdmin,
   verifyRider,
+  verifyCustomer,
   verifyToken,
   verifySuperadmin
 } from '../middleware/verifyToken.js';
@@ -28,6 +30,7 @@ const router = express.Router();
 router.get('/', verifyAdmin, getOrders);
 router.get('/stats/history', verifyAdmin, getHistoryStats);
 router.get('/rider/mine', verifyRider, getRiderOrders);
+router.get('/customer/mine', verifyCustomer, getCustomerOrders);
 router.get('/:id', verifyToken, getOrderById);
 router.post('/', verifyToken, createOrder);
 router.patch('/:id/assign', verifyAdmin, assignRider);

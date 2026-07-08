@@ -130,12 +130,32 @@ export const createOrder = async (req, res, next) => {
       ];
 
       order = await Order.create(orderData);
-    } else {
+    } else if (req.customer) {
+      // Created by customer directly
+      orderData.createdBy = { role: 'customer', id: req.customer.id };
+      orderData.customerId = req.customer.id;
+      orderData.status = 'Pending';
+      orderData.source = 'app_customer';
+      orderData.statusHistory = [
+        { status: 'Pending', updatedBy: `customer:${req.customer.id}` }
+      ];
+
+      order = await Order.create(orderData);
+    } else if (req.admin) {
       // Created by admin
       orderData.createdBy = { role: req.userRole, id: req.admin.id };
       orderData.status = 'Pending';
       orderData.statusHistory = [
         { status: 'Pending', updatedBy: `admin:${req.admin.id}` }
+      ];
+
+      order = await Order.create(orderData);
+    } else {
+      // Fallback
+      orderData.createdBy = { role: req.userRole || 'admin', id: req.admin?.id || req.developer?.id || null };
+      orderData.status = 'Pending';
+      orderData.statusHistory = [
+        { status: 'Pending', updatedBy: 'system' }
       ];
 
       order = await Order.create(orderData);
@@ -785,6 +805,19 @@ export const proofOfDelivery = async (req, res, next) => {
     }
 
     res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Get customer's own orders
+export const getCustomerOrders = async (req, res, next) => {
+  try {
+    const orders = await Order.find({ customerId: req.customer.id })
+      .populate('assignedRider', 'name phone riderCode')
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, count: orders.length, data: orders });
   } catch (err) {
     next(err);
   }
